@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CareVoice AI — 台灣長照語音日誌與異常預警系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Noto Sans TC', sans-serif; background: #eef2f6; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .view-enter { animation: enter .25s ease-out; }
+    @keyframes enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <nav class="bg-slate-900 text-white px-4 py-3 shadow-md sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="bg-teal-500 p-1.5 rounded-lg"><i data-lucide="mic" class="w-5 h-5 text-white"></i></div>
+        <div>
+          <span class="font-bold text-lg tracking-wide">CareVoice AI</span>
+          <span class="hidden sm:inline-block text-xs text-slate-400 ml-2">台灣長照語音日誌與異常預警原型</span>
+        </div>
+      </div>
+      <div class="flex bg-slate-800 p-1 rounded-xl border border-slate-700">
+        <button id="btn-caregiver" onclick="switchView('caregiver')" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all bg-teal-600 text-white shadow">
+          <i data-lucide="smartphone" class="w-4 h-4"></i><span>照服員 LIFF 確認頁</span>
+        </button>
+        <button id="btn-supervisor" onclick="switchView('supervisor')" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>督導預警戰情室</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 照服員視角 -->
+  <main id="view-caregiver" class="max-w-md mx-auto my-6 px-3 sm:px-0">
+    <div class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="bg-[#06C755] text-white px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2"><i data-lucide="chevron-left" class="w-5 h-5"></i><span class="font-semibold text-base">CareVoice 智慧日誌確認</span></div>
+        <span class="text-xs bg-black/20 px-2 py-0.5 rounded-full">LIFF v2.2</span>
+      </div>
+
+      <div class="p-4 bg-slate-50 border-b border-slate-200">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2"><span class="bg-teal-100 text-teal-800 text-xs font-bold px-2.5 py-1 rounded-md">居家服務</span><h1 class="font-bold text-lg text-slate-900">王陳阿嬤 (82歲)</h1></div>
+          <span class="text-xs text-slate-500">今日 10:42 錄製</span>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-slate-200 text-sm text-slate-600 relative">
+          <div class="flex items-center justify-between text-xs text-teal-600 font-semibold mb-1">
+            <span class="flex items-center gap-1"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i> 語音轉文字原文 (國台語混合)</span>
+            <button type="button" onclick="simulateReRecord()" class="text-slate-400 hover:text-teal-600 underline">模擬重新語音</button>
+          </div>
+          <p id="raw-transcript" class="leading-relaxed italic">「早上去幫王阿嬤量血壓152跟94，她說昨晚沒睡好、頭有點暈暈的，走路起來有點晃，午餐稀飯只吃大概一半，有幫她換尿布，小便顏色比較深。」</p>
+        </div>
+      </div>
+
+      <div id="ai-alert-banner" class="mx-4 mt-4 p-3.5 bg-red-50 border-l-4 border-red-500 rounded-r-xl flex items-start gap-3">
+        <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600 shrink-0 mt-0.5"></i>
+        <div class="text-sm"><p class="font-bold text-red-800">AI 偵測到 2 項異常風險（將自動通報督導）</p>
+          <ul class="text-red-700 text-xs mt-1 space-y-0.5 list-disc list-inside"><li><strong>血壓偏高</strong>：收縮壓 152 mmHg（超過 140 閾值）</li><li><strong>跌倒高風險</strong>：主訴頭暈且步態不穩</li></ul>
+        </div>
+      </div>
+
+      <form id="care-log-form" onsubmit="submitCareLog(event)" class="p-4 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">1. 生理量測數值</label>
+          <div class="grid grid-cols-2 gap-3">
+            <div id="sys-card" class="bg-red-50/70 p-2.5 rounded-xl border border-red-200">
+              <span class="text-xs text-red-700 font-medium block">收縮壓 (高壓) ⚠️</span>
+              <div class="flex items-baseline gap-1 mt-1"><input id="sys-bp" type="number" value="152" onchange="checkBP()" class="w-full bg-white text-lg font-bold text-red-700 px-2 py-1 rounded border border-red-300 focus:outline-none focus:ring-2 focus:ring-red-400" /><span class="text-xs text-slate-500">mmHg</span></div>
+            </div>
+            <div id="dia-card" class="bg-red-50/70 p-2.5 rounded-xl border border-red-200">
+              <span class="text-xs text-red-700 font-medium block">舒張壓 (低壓) ⚠️</span>
+              <div class="flex items-baseline gap-1 mt-1"><input id="dia-bp" type="number" value="94" onchange="checkBP()" class="w-full bg-white text-lg font-bold text-red-700 px-2 py-1 rounded border border-red-300 focus:outline-none focus:ring-2 focus:ring-red-400" /><span class="text-xs text-slate-500">mmHg</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">2. 飲食與排泄評估</label>
+          <div class="grid grid-cols-2 gap-3">
+            <div><span class="text-xs text-slate-600 block mb-1">午餐進食量</span><select class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium"><option value="100">全部吃完 (100%)</option><option value="75">約 3/4 (75%)</option><option value="50" selected>約一半 (50%) - 偏少</option><option value="25">僅吃幾口 (25%)</option></select></div>
+            <div><span class="text-xs text-slate-600 block mb-1">排泄與尿液觀察</span><select class="w-full bg-amber-50 border border-amber-300 text-amber-900 rounded-xl px-3 py-2 text-sm font-medium"><option value="normal">正常淡黃色</option><option value="dark" selected>顏色較深 (疑似飲水不足)</option><option value="none">今日尚未解尿</option></select></div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">3. AI 萃取異常標籤（點擊可增減）</label>
+          <div class="flex flex-wrap gap-2" id="tag-container">
+            <button type="button" onclick="toggleTag(this)" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-red-100 text-red-800 border border-red-300"><span>✓ 頭暈/步態不穩</span></button>
+            <button type="button" onclick="toggleTag(this)" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300"><span>✓ 睡眠品質差</span></button>
+            <button type="button" onclick="toggleTag(this)" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200"><span>+ 吞嚥嗆咳</span></button>
+            <button type="button" onclick="toggleTag(this)" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200"><span>+ 皮膚紅腫</span></button>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5"><label class="block text-xs font-bold text-slate-500 uppercase tracking-wider">4. 評鑑格式日誌 (AI 自動潤飾)</label><span class="text-[11px] text-teal-600 font-medium">符合長照 2.0 紀錄規範</span></div>
+          <textarea id="soap-note" rows="5" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm text-slate-700 leading-relaxed focus:outline-none focus:ring-2 focus:ring-teal-500">【主訴 S】個案自述昨晚失眠、今早起床感頭暈。
+【客觀 O】量測血壓 152/94 mmHg（偏高）；起身行走步態略顯不穩；午餐粥品進食約 50%；更換尿布見尿色偏深。
+【評估與處置 A/P】具跌倒與血壓波動風險。已協助個案坐姿休息、補充溫開水 150ml，並勾選異常通報督導與家屬持續追蹤。</textarea>
+        </div>
+
+        <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-teal-600/30 transition-all flex items-center justify-center gap-2 text-base"><i data-lucide="send" class="w-5 h-5"></i><span>確認無誤，送出日誌並通報異常</span></button>
+      </form>
+    </div>
+  </main>
+
+  <!-- 督導視角 -->
+  <main id="view-supervisor" class="hidden max-w-6xl mx-auto p-4 sm:p-6">
+    <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+      <div><p class="text-xs font-bold text-teal-700 mb-1">即時異常監控</p><h1 class="text-2xl font-bold text-slate-900">督導預警戰情室</h1></div>
+      <div class="flex gap-2 text-sm"><button class="px-3 py-2 rounded-lg bg-white border border-slate-200 shadow-sm">今日</button><button class="px-3 py-2 rounded-lg text-slate-500">本週</button></div>
+    </div>
+
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><p class="text-xs text-slate-500">今日服務個案</p><p class="text-2xl font-bold mt-1">48</p><p class="text-xs text-teal-600 mt-1">+6 比昨日同期</p></div>
+      <div class="bg-white rounded-2xl border border-red-200 p-4 shadow-sm"><p class="text-xs text-red-600">需立即處理</p><p id="urgent-count" class="text-2xl font-bold mt-1 text-red-700">3</p><p class="text-xs text-slate-500 mt-1">高風險異常</p></div>
+      <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm"><p class="text-xs text-amber-700">追蹤中</p><p class="text-2xl font-bold mt-1 text-amber-700">7</p><p class="text-xs text-slate-500 mt-1">等待照服員回覆</p></div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><p class="text-xs text-slate-500">日誌完成率</p><p class="text-2xl font-bold mt-1">91%</p><div class="h-1.5 bg-slate-100 rounded-full mt-2"><div class="h-full w-[91%] bg-teal-500 rounded-full"></div></div></div>
+    </section>
+
+    <div class="grid lg:grid-cols-[1.55fr_1fr] gap-5">
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between"><h2 class="font-bold">異常個案列表</h2><span class="text-xs text-slate-500">依風險等級排序</span></div>
+        <div id="case-list" class="divide-y divide-slate-100">
+          <article class="p-4 hover:bg-slate-50 cursor-pointer flex gap-3" onclick="selectCase(this)">
+            <div class="w-10 h-10 rounded-full bg-red-100 text-red-700 flex items-center justify-center font-bold shrink-0">王</div>
+            <div class="min-w-0 flex-1"><div class="flex justify-between gap-2"><div><h3 class="font-bold">王陳阿嬤 <span class="text-xs font-normal text-slate-500">82歲</span></h3><p class="text-sm text-slate-600 mt-0.5">血壓 152/94 · 頭暈、步態不穩</p></div><span class="h-fit text-xs px-2 py-1 rounded-full bg-red-100 text-red-700 font-bold">緊急</span></div><p class="text-xs text-slate-400 mt-2">居家服務 · 10:42 更新</p></div>
+          </article>
+          <article class="p-4 hover:bg-slate-50 cursor-pointer flex gap-3" onclick="selectCase(this)">
+            <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center font-bold shrink-0">李</div>
+            <div class="min-w-0 flex-1"><div class="flex justify-between gap-2"><div><h3 class="font-bold">李林伯伯 <span class="text-xs font-normal text-slate-500">76歲</span></h3><p class="text-sm text-slate-600 mt-0.5">血糖 218 mg/dL · 食慾下降</p></div><span class="h-fit text-xs px-2 py-1 rounded-full bg-amber-100 text-amber-700 font-bold">追蹤</span></div><p class="text-xs text-slate-400 mt-2">社區照顧 · 09:18 更新</p></div>
+          </article>
+          <article class="p-4 hover:bg-slate-50 cursor-pointer flex gap-3" onclick="selectCase(this)">
+            <div class="w-10 h-10 rounded-full bg-red-100 text-red-700 flex items-center justify-center font-bold shrink-0">張</div>
+            <div class="min-w-0 flex-1"><div class="flex justify-between gap-2"><div><h3 class="font-bold">張吳奶奶 <span class="text-xs font-normal text-slate-500">88歲</span></h3><p class="text-sm text-slate-600 mt-0.5">昨晚跌倒一次 · 下肢疼痛</p></div><span class="h-fit text-xs px-2 py-1 rounded-full bg-red-100 text-red-700 font-bold">緊急</span></div><p class="text-xs text-slate-400 mt-2">機構照顧 · 08:55 更新</p></div>
+          </article>
+        </div>
+      </section>
+
+      <aside class="space-y-5">
+        <section class="bg-slate-900 text-white rounded-2xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4"><h2 class="font-bold">今日風險趨勢</h2><span class="text-xs text-teal-300">即時更新</span></div>
+          <div class="h-36 flex items-end gap-2" aria-label="今日風險趨勢長條圖">
+            <div class="flex-1 bg-slate-700 rounded-t h-[35%]"></div><div class="flex-1 bg-slate-700 rounded-t h-[48%]"></div><div class="flex-1 bg-teal-500 rounded-t h-[72%]"></div><div class="flex-1 bg-slate-700 rounded-t h-[58%]"></div><div class="flex-1 bg-red-500 rounded-t h-[88%]"></div><div class="flex-1 bg-slate-700 rounded-t h-[62%]"></div><div class="flex-1 bg-slate-700 rounded-t h-[78%]"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-400 mt-2"><span>8時</span><span>10時</span><span>12時</span><span>14時</span><span>16時</span></div>
+        </section>
+
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <h2 class="font-bold mb-3">快速處置建議</h2>
+          <div class="space-y-2">
+            <button onclick="openToast('已聯絡王陳阿嬤的照服員確認現況')" class="w-full text-left px-3 py-2.5 rounded-xl bg-red-50 text-red-800 text-sm hover:bg-red-100">聯繫照服員確認現況</button>
+            <button onclick="openToast('已建立家屬通知待辦事項')" class="w-full text-left px-3 py-2.5 rounded-xl bg-amber-50 text-amber-800 text-sm hover:bg-amber-100">通知家屬並安排追蹤</button>
+            <button onclick="openToast('已建立醫療轉介預約')" class="w-full text-left px-3 py-2.5 rounded-xl bg-teal-50 text-teal-800 text-sm hover:bg-teal-100">建立醫療轉介案件</button>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-6 z-[60] opacity-0 pointer-events-none transition-all bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-xl"></div>
+
+<script>
+  lucide.createIcons();
+
+  function switchView(view) {
+    const caregiver = document.getElementById('view-caregiver');
+    const supervisor = document.getElementById('view-supervisor');
+    const caregiverBtn = document.getElementById('btn-caregiver');
+    const supervisorBtn = document.getElementById('btn-supervisor');
+    const active = 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all bg-teal-600 text-white shadow';
+    const inactive = 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white';
+
+    if (view === 'caregiver') {
+      caregiver.classList.remove('hidden'); caregiver.classList.add('view-enter'); supervisor.classList.add('hidden');
+      caregiverBtn.className = active; supervisorBtn.className = inactive;
+    } else {
+      supervisor.classList.remove('hidden'); supervisor.classList.add('view-enter'); caregiver.classList.add('hidden');
+      supervisorBtn.className = active; caregiverBtn.className = inactive;
+    }
+    lucide.createIcons();
+  }
+
+  function toggleTag(button) {
+    const span = button.querySelector('span');
+    const active = span.textContent.trim().startsWith('✓');
+    if (active) {
+      span.textContent = span.textContent.replace('✓', '+');
+      button.className = 'px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200';
+    } else {
+      span.textContent = span.textContent.replace('+', '✓');
+      button.className = 'px-3 py-1.5 rounded-full text-xs font-semibold bg-red-100 text-red-800 border border-red-300';
+    }
+  }
+
+  function checkBP() {
+    const sys = Number(document.getElementById('sys-bp').value);
+    const dia = Number(document.getElementById('dia-bp').value);
+    const sysCard = document.getElementById('sys-card');
+    const diaCard = document.getElementById('dia-card');
+    const banner = document.getElementById('ai-alert-banner');
+
+    const sysHigh = sys >= 140;
+    const diaHigh = dia >= 90;
+    sysCard.className = sysHigh ? 'bg-red-50/70 p-2.5 rounded-xl border border-red-200' : 'bg-slate-50 p-2.5 rounded-xl border border-slate-200';
+    diaCard.className = diaHigh ? 'bg-red-50/70 p-2.5 rounded-xl border border-red-200' : 'bg-slate-50 p-2.5 rounded-xl border border-slate-200';
+
+    if (sysHigh || diaHigh) {
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
+
+  function simulateReRecord() {
+    const transcript = document.getElementById('raw-transcript');
+    transcript.textContent = '「重新錄製中，請說明個案今日的狀況...」';
+    openToast('已開啟語音重新錄製模式');
+    setTimeout(() => {
+      transcript.textContent = '「早上量血壓為152跟94，個案表示昨晚睡眠不好，也有頭暈和走路不穩的情況。午餐約吃一半，尿液顏色較深，已協助補充水分。」';
+      openToast('語音已更新，AI 正在重新萃取');
+    }, 1800);
+  }
+
+  function submitCareLog(event) {
+    event.preventDefault();
+    openToast('日誌已送出，異常資料已同步給督導');
+    setTimeout(() => switchView('supervisor'), 700);
+  }
+
+  function selectCase(article) {
+    document.querySelectorAll('#case-list article').forEach(item => item.classList.remove('ring-2', 'ring-teal-400', 'ring-inset'));
+    article.classList.add('ring-2', 'ring-teal-400', 'ring-inset');
+  }
+
+  let toastTimer;
+  function openToast(message) {
+    const toast = document.getElementById('toast');
+    toast.textContent = message;
+    toast.classList.remove('opacity-0', 'pointer-events-none');
+    toast.classList.add('opacity-100');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.classList.add('opacity-0', 'pointer-events-none');
+      toast.classList.remove('opacity-100');
+    }, 2600);
+  }
+</script>
+</body>
+</html>
